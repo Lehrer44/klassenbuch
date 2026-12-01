@@ -6,7 +6,11 @@ import {
 
 const app = $('#app');
 const TABS = [
-  ['termine', 'Termine'], ['klassen', 'Klassen'], ['lehrer', 'Lehrer'], ['stvp', 'Stoffverteilungspläne'], ['link', 'Lehrer-Link']
+  ['termine', 'Termine', 'calendar', 'Unterrichtstermine anlegen – nur diese Daten können die Lehrkräfte im Klassenbuch auswählen.'],
+  ['klassen', 'Klassen', 'users', 'Klassen anlegen, umbenennen und in die gewünschte Reihenfolge bringen.'],
+  ['lehrer', 'Lehrkräfte', 'user', 'Diese Namen erscheinen im Klassenbuch-Eintrag in der Auswahl „Lehrkraft“.'],
+  ['stvp', 'Stoffverteilungspläne', 'file', 'Pro Klasse ein PDF (max. 20 MB) hinterlegen. Eine neue Datei ersetzt die alte sofort.'],
+  ['link', 'Lehrer-Link', 'link', 'Über diesen Link öffnen die Lehrkräfte das Klassenbuch – ohne eigenes Konto.']
 ];
 let user = null;
 
@@ -19,16 +23,22 @@ async function start() {
 
 const demoBanner = () => (api.mode === 'demo'
   ? '<div class="demo-banner">Demo-Modus – beliebige Anmeldedaten funktionieren, Daten bleiben in diesem Browser. Firebase in <code>js/config.js</code> eintragen.</div>' : '');
+const topbar = (right = '') => `${demoBanner()}<header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="admin.html"><span class="brand-mark">${ICON.book}</span>
+      <span class="brand-text"><strong>Klassenbuch</strong><small>Verwaltung</small></span></a>
+    <span class="spacer"></span>${right}</div></header>`;
 
 // ---------------------------------------------------------------- Login
 function login(err) {
-  app.innerHTML = `${demoBanner()}<header class="bar"><h1>Klassenbuch – Verwaltung</h1></header>
-    <form class="login" id="login">
+  app.innerHTML = `${topbar()}
+    <div class="login-wrap"><form class="card login-card" id="login">
+      <h1>Anmelden</h1>
+      <p>Bitte melden Sie sich mit Ihrem Admin-Konto an.</p>
       ${err ? `<div class="error-box">${esc(err)}</div>` : ''}
-      <label class="field">E-Mail<input type="email" name="email" autocomplete="username" required></label>
-      <label class="field">Passwort<input type="password" name="password" autocomplete="current-password" ${api.mode === 'demo' ? '' : 'required'}></label>
-      <button class="btn primary" style="width:100%">Anmelden</button>
-    </form>`;
+      <label class="field"><span class="field-label">E-Mail</span><input type="email" name="email" autocomplete="username" required></label>
+      <label class="field"><span class="field-label">Passwort</span><input type="password" name="password" autocomplete="current-password" ${api.mode === 'demo' ? '' : 'required'}></label>
+      <button class="btn btn-primary" style="width:100%;margin-top:6px">Anmelden</button>
+    </form></div>`;
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
@@ -37,16 +47,20 @@ function login(err) {
   });
 }
 
-// ---------------------------------------------------------------- Rahmen mit Tabs
+// ---------------------------------------------------------------- Rahmen mit Navigation
 function shell() {
-  app.innerHTML = `${demoBanner()}<header class="bar">
-      <h1>Verwaltung</h1>
-      <a class="btn ghost" href="index.html" target="_blank" rel="noopener">Klassenbuch</a>
-      <button class="btn ghost" id="logout">Abmelden</button>
-    </header>
-    <nav class="tabs" role="tablist">${TABS.map(([id, label]) =>
-      `<button role="tab" data-tab="${id}">${label}</button>`).join('')}</nav>
-    <main class="pad" id="panel"></main>`;
+  app.innerHTML = `${topbar(`
+      <span class="user">${esc(user?.email || '')}</span>
+      <a class="btn btn-ghost-light btn-sm" href="index.html" target="_blank" rel="noopener">${ICON.book}<span>Klassenbuch</span></a>
+      <button class="btn btn-ghost-light btn-sm" id="logout" aria-label="Abmelden">${ICON.logout}<span>Abmelden</span></button>`)}
+    <div class="layout">
+      <aside class="sidebar admin-side" id="sidebar">
+        <div class="side-head"><h2>Verwaltung</h2></div>
+        <nav class="admin-nav" role="tablist">${TABS.map(([id, label, icon]) =>
+          `<button role="tab" data-tab="${id}">${ICON[icon]}<span>${label}</span></button>`).join('')}</nav>
+      </aside>
+      <main class="content" id="panel-wrap"></main>
+    </div>`;
   $('#logout').addEventListener('click', async () => { await api.signOut(); user = null; login(); });
   $$('[data-tab]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.tab; }));
   window.addEventListener('hashchange', showTab);
@@ -54,12 +68,14 @@ function shell() {
 }
 
 function showTab() {
-  const id = TABS.some(([t]) => t === location.hash.slice(1)) ? location.hash.slice(1) : 'termine';
+  const [id, label, , desc] = TABS.find(([t]) => t === location.hash.slice(1)) || TABS[0];
   $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
   $(`[data-tab="${id}"]`).scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  $('#panel-wrap').innerHTML = `<div class="page-head"><div class="page-head-row"><div class="page-title">
+      <p class="eyebrow">Verwaltung</p><h1>${esc(label)}</h1></div></div>
+      <p class="muted" style="margin:6px 0 0">${esc(desc)}</p></div>
+    <div id="panel"><div class="loading"><div class="spinner"></div></div></div>`;
   const panel = $('#panel');
-  panel.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
-  panel.onclick = null;
   ({ termine: tabDates, klassen: tabClasses, lehrer: tabTeachers, stvp: tabPlans, link: tabLink })[id](panel)
     .catch((e) => { console.error(e); panel.innerHTML = `<div class="error-box">${esc(errorText(e))}</div>`; });
 }
@@ -71,18 +87,19 @@ const run = async (fn, okMsg) => {
 // ---------------------------------------------------------------- Klassen
 async function tabClasses(panel) {
   const classes = await api.listClasses();
-  panel.innerHTML = `
+  panel.innerHTML = `<div class="grid-2">
     <div class="card"><h3>Neue Klasse</h3>
       <form class="row" id="add"><input class="grow" type="text" name="name" placeholder="z. B. Klasse 1a" required maxlength="60">
       <button class="btn primary">${ICON.plus} Anlegen</button></form></div>
     <div class="card"><h3>Klassen (${classes.length})</h3>
       ${classes.length ? `<ul class="admin-list">${classes.map((c, i) => `<li data-id="${esc(c.id)}">
+        <span class="lead">${esc(c.name.replace(/^Klasse\s+/i, '').slice(0, 3))}</span>
         <span class="name">${esc(c.name)}</span>
         <button class="icon-btn sm" data-act="up" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
         <button class="icon-btn sm" data-act="down" aria-label="Nach unten" ${i === classes.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
         <button class="icon-btn sm" data-act="edit" aria-label="Umbenennen">${ICON.edit}</button>
         <button class="icon-btn sm" data-act="del" aria-label="Löschen">${ICON.trash}</button></li>`).join('')}</ul>`
-      : '<p class="muted">Noch keine Klassen.</p>'}</div>`;
+      : '<p class="muted">Noch keine Klassen.</p>'}</div></div>`;
 
   $('#add').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -114,17 +131,17 @@ async function tabClasses(panel) {
 // ---------------------------------------------------------------- Lehrkräfte
 async function tabTeachers(panel) {
   const teachers = await api.listTeachers();
-  panel.innerHTML = `
+  panel.innerHTML = `<div class="grid-2">
     <div class="card"><h3>Neue Lehrkraft</h3>
       <form class="row" id="add"><input class="grow" type="text" name="name" placeholder="z. B. Frau Yilmaz" required maxlength="80">
-      <button class="btn primary">${ICON.plus} Anlegen</button></form>
-      <p class="muted small">Die Namen erscheinen im Klassenbuch-Eintrag in der Auswahlliste „Lehrer“.</p></div>
+      <button class="btn primary">${ICON.plus} Anlegen</button></form></div>
     <div class="card"><h3>Lehrkräfte (${teachers.length})</h3>
       ${teachers.length ? `<ul class="admin-list">${teachers.map((t) => `<li data-id="${esc(t.id)}">
+        <span class="lead">${esc(t.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span>
         <span class="name">${esc(t.name)}</span>
         <button class="icon-btn sm" data-act="edit" aria-label="Umbenennen">${ICON.edit}</button>
         <button class="icon-btn sm" data-act="del" aria-label="Löschen">${ICON.trash}</button></li>`).join('')}</ul>`
-      : '<p class="muted">Noch keine Lehrkräfte.</p>'}</div>`;
+      : '<p class="muted">Noch keine Lehrkräfte.</p>'}</div></div>`;
 
   $('#add').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -172,26 +189,26 @@ async function tabDates(panel) {
       <button class="icon-btn sm" data-act="del" aria-label="Termin löschen">${ICON.trash}</button></li>`;
   }).join('');
 
-  panel.innerHTML = `
+  panel.innerHTML = `<div class="grid-2" style="margin-bottom:20px">
     <div class="card"><h3>Einzelnen Termin anlegen</h3>
       <form id="single">
-        <div class="row"><label class="field grow">Datum<input type="date" name="date" required></label>
-        <label class="field grow">Notiz (optional)<input type="text" name="note" maxlength="80" placeholder="z. B. Projekttag"></label></div>
-        ${classes.length ? `<p class="small muted" style="margin:12px 0 6px">Nur für bestimmte Klassen? (leer = alle Klassen)</p><div class="weekdays">${classChecks('cls')}</div>` : ''}
+        <div class="row"><label class="field grow"><span class="field-label">Datum</span><input type="date" name="date" required></label>
+        <label class="field grow"><span class="field-label">Notiz (optional)</span><input type="text" name="note" maxlength="80" placeholder="z. B. Projekttag"></label></div>
+        ${classes.length ? `<p class="sub-label">Nur für bestimmte Klassen? (leer = alle Klassen)</p><div class="weekdays">${classChecks('cls')}</div>` : ''}
         <div class="actions" style="padding:12px 0 0"><button class="btn primary">${ICON.plus} Termin anlegen</button></div>
       </form></div>
     <div class="card"><h3>Terminserie anlegen</h3>
       <form id="series">
-        <div class="row"><label class="field grow">Von<input type="date" name="from" required></label>
-        <label class="field grow">Bis<input type="date" name="to" required></label></div>
-        <p class="small muted" style="margin:12px 0 6px">Wochentage</p>
+        <div class="row"><label class="field grow"><span class="field-label">Von</span><input type="date" name="from" required></label>
+        <label class="field grow"><span class="field-label">Bis</span><input type="date" name="to" required></label></div>
+        <p class="sub-label">Wochentage</p>
         <div class="weekdays">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((w, i) =>
           `<label class="chk"><input type="checkbox" name="wd" value="${(i + 1) % 7}">${w}</label>`).join('')}</div>
-        <label class="field" style="margin-top:12px">Ausnahmen (optional, z. B. Ferien – Daten mit Komma)
+        <label class="field" style="margin-top:14px"><span class="field-label">Ausnahmen (optional, z. B. Ferien – Daten mit Komma)</span>
           <input type="text" name="skip" placeholder="24.12.2026, 31.12.2026"></label>
-        ${classes.length ? `<p class="small muted" style="margin:12px 0 6px">Nur für bestimmte Klassen? (leer = alle Klassen)</p><div class="weekdays">${classChecks('cls')}</div>` : ''}
+        ${classes.length ? `<p class="sub-label">Nur für bestimmte Klassen? (leer = alle Klassen)</p><div class="weekdays">${classChecks('cls')}</div>` : ''}
         <div class="actions" style="padding:12px 0 0"><button class="btn primary">Serie anlegen</button></div>
-      </form></div>
+      </form></div></div>
     <div class="card"><h3>Termine (${dates.length})</h3>
       <label class="chk"><input type="checkbox" id="past" ${showPast ? 'checked' : ''}>Vergangene Termine anzeigen (${pastCount})</label>
       ${visible.length ? `<ul class="admin-list">${list}</ul>` : '<p class="muted">Keine anstehenden Termine.</p>'}
@@ -246,12 +263,11 @@ function parseGerman(s) {
 async function tabPlans(panel) {
   const [classes, metas] = await Promise.all([api.listClasses(), api.listPlanMetas()]);
   panel.innerHTML = `
-    <div class="card"><p class="small muted" style="margin:0">Jede Klasse hat einen eigenen Plan (PDF, max. 20 MB). Eine neue Datei ersetzt die alte sofort – die Lehrkräfte sehen über den Button „StVP“ im Klassenbuch immer die aktuelle Fassung.</p></div>
     <div class="card"><h3>Pläne je Klasse</h3>
       ${classes.length ? `<ul class="admin-list">${classes.map((c) => {
         const m = metas[c.id];
         return `<li data-id="${esc(c.id)}" style="flex-wrap:wrap">
-          <span class="name"><strong>${esc(c.name)}</strong>
+          <span class="lead">${esc(c.name.replace(/^Klasse\s+/i, '').slice(0, 3))}</span><span class="name"><strong>${esc(c.name)}</strong>
             <span class="sub">${m ? `${esc(m.fileName)} · ${fmtSize(m.size)} · Stand ${fmtTimestamp(m.updatedAt)}` : 'Noch kein Plan hinterlegt'}</span>
             <div class="progress" hidden><div></div></div></span>
           <label class="btn ${m ? 'ghost' : 'primary'}" style="min-height:36px">${m ? 'Ersetzen' : 'PDF hochladen'}

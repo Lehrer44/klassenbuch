@@ -64,8 +64,8 @@ export function dialog({ title, body = '', ok = 'OK', cancel = 'Abbrechen', dang
         <h2>${esc(title)}</h2>
         <div class="dlg-body">${body}</div>
         <div class="dlg-actions">
-          ${cancel ? `<button type="button" class="btn" value="cancel">${esc(cancel)}</button>` : ''}
-          <button type="submit" class="btn ${danger ? 'danger' : 'primary'}" value="ok">${esc(ok)}</button>
+          ${cancel ? `<button type="button" class="btn btn-secondary" value="cancel">${esc(cancel)}</button>` : ''}
+          <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" value="ok">${esc(ok)}</button>
         </div>
       </form></dialog>`);
     document.body.append(d);
@@ -110,5 +110,9 @@ export const ICON = {
   copy: svg(`<rect ${S} x="8" y="8" width="12" height="12" rx="2"/><path ${S} d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>`),
   share: svg(`<path ${S} d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/>`),
   file: svg(`<path ${S} d="M6 2.5h8l5 5v14H6z"/><path ${S} d="M14 2.5v5h5"/>`),
+  user: svg(`<circle ${S} cx="12" cy="8" r="4"/><path ${S} d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`),
+  users: svg(`<circle ${S} cx="9" cy="8" r="3.5"/><path ${S} d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path ${S} d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/>`),
+  link: svg(`<path ${S} d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path ${S} d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>`),
+  logout: svg(`<path ${S} d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>`),
   plus: svg(`<path ${S} stroke-width="2.4" d="M12 5v14M5 12h14"/>`)
 };
