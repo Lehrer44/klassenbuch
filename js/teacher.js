@@ -244,7 +244,6 @@ async function viewForm(cls, editDate) {
     if (!teacher) { toast('Bitte wählen Sie Ihren Namen aus.', 'err'); teacherSel.focus(); return; }
     if (!selected || !dateSet.has(selected)) { toast('Bitte wählen Sie einen Termin aus.', 'err'); return; }
     const values = Object.fromEntries(FIELDS.map((f) => [f.key, $(`#f-${f.key}`).value.trim()]));
-    if (!Object.values(values).some(Boolean)) { toast('Bitte mindestens ein Feld ausfüllen.', 'err'); return; }
     saveBtn.disabled = true;
     try {
       await api.saveEntry({
